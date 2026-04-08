@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenClaw (龙虾) Docker 部署指南 | DeepSeek 配置</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f6f8fa;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            color: #24292f;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            overflow: hidden;
+            padding: 2rem 2rem 3rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            border-bottom: 2px solid #eaeef2;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin-top: 1.8rem;
+            margin-bottom: 1rem;
+            padding-left: 0.5rem;
+            border-left: 4px solid #0969da;
+        }
+
+        h3 {
+            font-size: 1.2rem;
+            margin: 1.2rem 0 0.6rem;
+            color: #1f2328;
+        }
+
+        p, li {
+            margin-bottom: 0.75rem;
+        }
+
+        code {
+            background: #f1f3f5;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        pre {
+            background: #1e1e2f;
+            color: #e2e4f0;
+            padding: 1rem;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 1rem 0;
+            font-size: 0.85rem;
+            line-height: 1.45;
+        }
+
+        pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+
+        .note {
+            background: #fff8e7;
+            border-left: 4px solid #e9b741;
+            padding: 0.8rem 1.2rem;
+            margin: 1.2rem 0;
+            border-radius: 8px;
+        }
+
+        .warning {
+            background: #ffebec;
+            border-left: 4px solid #d73a49;
+            padding: 0.8rem 1.2rem;
+            margin: 1.2rem 0;
+            border-radius: 8px;
+        }
+
+        .success {
+            background: #e6f4ea;
+            border-left: 4px solid #2c974b;
+            padding: 0.8rem 1.2rem;
+            margin: 1.2rem 0;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+        }
+
+        th, td {
+            border: 1px solid #d0d7de;
+            padding: 0.5rem 0.8rem;
+            text-align: left;
+        }
+
+        th {
+            background: #f6f8fa;
+        }
+
+        hr {
+            margin: 2rem 0;
+            border: none;
+            border-top: 1px solid #eaeef2;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #2c974b;
+            color: white;
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+        }
+
+        footer {
+            margin-top: 2rem;
+            font-size: 0.8rem;
+            text-align: center;
+            color: #656d76;
+            border-top: 1px solid #eaeef2;
+            padding-top: 1.5rem;
+        }
+
+        @media (max-width: 700px) {
+            .container {
+                padding: 1rem;
+            }
+            pre {
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🦞 OpenClaw (龙虾) Docker 部署指南</h1>
+    <p>使用 <strong>DeepSeek</strong> 作为大模型后端，<strong>非 root 用户</strong>运行，<strong>Docker 命名卷</strong>持久化配置，彻底解决 Windows 权限问题。</p>
+    
+    <div class="success">
+        ✅ 适用于 Windows 10/11 + Docker Desktop (WSL2) ，也适用于 Linux / macOS。
+    </div>
+
+    <h2>📦 前提条件</h2>
+    <ul>
+        <li>安装 <a href="https://www.docker.com/products/docker-desktop/" target="_blank">Docker Desktop</a> (已启用 WSL2 后端)</li>
+        <li>注册 <a href="https://platform.deepseek.com/" target="_blank">DeepSeek 开放平台</a>，获取 API Key（格式 <code>sk-xxxxxxxx</code>）</li>
+        <li>PowerShell 或终端（管理员非必须）</li>
+    </ul>
+
+    <h2>🚀 完整部署步骤</h2>
+
+    <h3>1️⃣ 创建项目目录</h3>
+    <pre><code>mkdir C:\Users\Administrator\openclaw-lab
+cd C:\Users\Administrator\openclaw-lab</code></pre>
+    <p>（如果你不是 Administrator 用户，请将路径改为你的用户名，例如 <code>C:\Users\你的用户名\openclaw-lab</code>）</p>
+
+    <h3>2️⃣ 编写 <code>docker-compose.yml</code></h3>
+    <p>创建文件 <code>docker-compose.yml</code>，内容如下：</p>
+    <pre><code># Docker Compose 配置 - OpenClaw 网关（使用命名卷，无 root 权限）
+services:
+  openclaw-gateway:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: openclaw
+    restart: unless-stopped
+    ports:
+      - "18789:18789"                     # 左侧可改为其他端口，如 18888:18789
+    volumes:
+      - openclaw-config:/home/node/.openclaw   # 配置卷
+      - openclaw-workspace:/home/node/workspace # 工作空间卷
+    environment:
+      - TZ=Asia/Shanghai
+      - NODE_ENV=production
+      - OPENCLAW_GATEWAY_PASSWORD=mypassword    # 修改为你的密码
+      - OPENCLAW_GATEWAY_CONTROLUI_ALLOWEDORIGINS=http://localhost:18789,http://127.0.0.1:18789
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    command: node openclaw.mjs gateway --bind lan --port 18789 --allow-unconfigured
+
+volumes:
+  openclaw-config:
+  openclaw-workspace:</code></pre>
+    <div class="note">
+        📌 如果你需要更改 Web 访问端口，修改 <code>ports</code> 左侧的数字，例如 <code>"18888:18789"</code>，访问地址变为 <code>http://localhost:18888</code>。
+    </div>
+
+    <h3>3️⃣ 编写 <code>openclaw.json</code>（DeepSeek 配置）</h3>
+    <p>创建文件 <code>openclaw.json</code>，<strong>务必替换 API Key</strong>：</p>
+    <pre><code>{
+  "models": {
+    "providers": {
+      "deepseek": {
+        "baseUrl": "https://api.deepseek.com/v1",
+        "apiKey": "sk-你的真实API密钥",        // ⚠️ 替换这里
+        "api": "openai-completions",
+        "models": [
+          { "id": "deepseek-chat", "name": "DeepSeek Chat" }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": "deepseek/deepseek-chat"
+    }
+  },
+  "gateway": {
+    "controlUi": {
+      "allowedOrigins": ["http://localhost:18789", "http://127.0.0.1:18789"]
+    }
+  }
+}</code></pre>
+
+    <h3>4️⃣ 初始化 Docker 卷并修正权限（仅首次执行）</h3>
+    <p>在项目目录下执行以下命令：</p>
+    <pre><code># 停止并清理旧容器/卷（如果有）
+docker compose down -v
+
+# 手动创建命名卷
+docker volume create openclaw-lab_openclaw-config
+docker volume create openclaw-lab_openclaw-workspace
+
+# 将卷内目录的所有者改为 UID 1000（容器内 node 用户）
+docker run --rm -v openclaw-lab_openclaw-config:/data alpine chown -R 1000:1000 /data
+docker run --rm -v openclaw-lab_openclaw-workspace:/data alpine chown -R 1000:1000 /data
+
+# 将 openclaw.json 复制到配置卷中
+docker run --rm -v openclaw-lab_openclaw-config:/target -v ${PWD}:/source alpine cp /source/openclaw.json /target/openclaw.json</code></pre>
+
+    <h3>5️⃣ 启动服务</h3>
+    <pre><code>docker compose up -d</code></pre>
+
+    <h3>6️⃣ 验证运行状态</h3>
+    <pre><code>docker compose logs -f</code></pre>
+    <p>等待日志中出现 <code>[gateway] ready</code>，且没有 <code>EACCES</code> 或 <code>origin not allowed</code> 错误。</p>
+
+    <h3>7️⃣ 访问 Web 控制台</h3>
+    <ul>
+        <li>浏览器打开 <code>http://localhost:18789</code></li>
+        <li>输入密码：<code>mypassword</code>（若未修改）</li>
+        <li>开始与 DeepSeek 对话！</li>
+    </ul>
+
+    <h2>🔄 电脑重启后的操作</h2>
+    <ul>
+        <li>Docker Desktop 会自动启动（建议设置开机自启）</li>
+        <li>由于配置了 <code>restart: unless-stopped</code>，容器通常会自动运行</li>
+        <li>如果未自动运行，打开 PowerShell 执行：
+            <pre><code>cd C:\Users\Administrator\openclaw-lab
+docker compose up -d</code></pre>
+        </li>
+        <li>无需重新执行卷初始化命令，除非你删除了卷或重置了 Docker</li>
+    </ul>
+
+    <h2>🛠️ 常用管理命令</h2>
+    <table>
+        <tr><th>操作</th><th>命令</th></tr>
+        <tr><td>停止服务</td><td><code>docker compose down</code></td></tr>
+        <tr><td>重启服务</td><td><code>docker compose restart</code></td></tr>
+        <tr><td>查看实时日志</td><td><code>docker compose logs -f</code></td></tr>
+        <tr><td>更新镜像并重建</td><td><code>docker compose pull && docker compose up -d --force-recreate</code></td></tr>
+        <tr><td>进入容器内部</td><td><code>docker exec -it openclaw sh</code></td></tr>
+        <tr><td>完全清理（删除容器+卷）</td><td><code>docker compose down -v</code></td></tr>
+    </table>
+
+    <h2>🔁 修改配置（如更换 API Key）</h2>
+    <pre><code># 1. 编辑本地的 openclaw.json
+notepad openclaw.json   # 或使用其他编辑器
+
+# 2. 重新复制到卷中
+docker run --rm -v openclaw-lab_openclaw-config:/target -v ${PWD}:/source alpine cp /source/openclaw.json /target/openclaw.json
+
+# 3. 重启容器
+docker compose restart</code></pre>
+
+    <h2>❓ 常见问题</h2>
+    <div class="warning">
+        <strong>Q1: 浏览器提示 “origin not allowed”</strong><br>
+        确保 <code>docker-compose.yml</code> 中环境变量 <code>OPENCLAW_GATEWAY_CONTROLUI_ALLOWEDORIGINS</code> 包含你访问的地址（如 <code>http://localhost:18789</code>）。
+    </div>
+    <div class="warning">
+        <strong>Q2: 日志中出现 EACCES: permission denied</strong><br>
+        重新执行“初始化 Docker 卷并修正权限”步骤，确保卷的 UID 1000 所有权正确。
+    </div>
+    <div class="warning">
+        <strong>Q3: 拉取镜像速度慢或超时</strong><br>
+        配置 Docker 镜像加速器（阿里云、南京大学等），或使用 <code>ghcr.nju.edu.cn/openclaw/openclaw:latest</code> 手动拉取并打标签。
+    </div>
+    <div class="note">
+        <strong>Q4: 如何更换其他模型（如 OpenAI、Ollama）？</strong><br>
+        修改 <code>openclaw.json</code> 中的 <code>providers</code> 配置，并相应调整 <code>agents.defaults.model</code>。
+    </div>
+
+    <h2>📄 文件结构参考</h2>
+    <pre><code>C:\Users\Administrator\openclaw-lab\
+├── docker-compose.yml
+└── openclaw.json</code></pre>
+
+    <hr>
+    <h2>📌 总结</h2>
+    <ul>
+        <li>完全基于 Docker，无需安装 Node.js 环境</li>
+        <li>不使用 root 权限，符合安全最佳实践</li>
+        <li>配置持久化在 Docker 命名卷中，重启不丢失</li>
+        <li>支持 DeepSeek 及其他 OpenAI 兼容 API</li>
+    </ul>
+
+    <div class="success">
+        🎉 部署完成后，你就可以愉快地使用龙虾 + DeepSeek 构建自己的 AI 助手了！
+    </div>
+
+    <footer>
+        OpenClaw 官方项目：<a href="https://github.com/openclaw/openclaw" target="_blank">https://github.com/openclaw/openclaw</a><br>
+        本指南遵循 MIT 许可，欢迎 PR 改进。
+    </footer>
+</div>
+</body>
+</html>
